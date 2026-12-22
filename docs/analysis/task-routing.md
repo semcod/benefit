@@ -30,10 +30,16 @@ Jak kierować tickety Planfile, żeby tylko trudna praca trafiała do dużego mo
 3531 niezamkniętych zadań z lokalnych kolejek Planfile z 2026-12-22, policzonych po scaleniu powtórzeń w obrębie projektu.
 Dokument wymienia tylko repozytoria publiczne.
 
+<!-- docs:section method -->
+## Method
+
+`benefit plan` dzieli zadania według stałych reguł na tytułach. Trasę `refactor` sprawdzono na jednej funkcji,
+a wynik modelu porównano z oryginałem na wygenerowanych danych. Narzędzia uruchomiono na pojedynczych przykładach.
+
 <!-- docs:section evidence -->
 ## Evidence
 
-`benefit plan` dzieli zadania według stałych reguł na tytułach:
+Podział zadań:
 
 | Trasa | Zadania | Udział |
 |---|--:|--:|
@@ -61,14 +67,17 @@ Narzędzia sprawdzone na pojedynczych przykładach:
 | `redsl` | nie uruchomił się: brak własnego modułu |
 | `oqlos` | język testów sprzętu; nie pasuje do zadań na kodzie |
 
-<!-- docs:section conclusions -->
-## Conclusions
+<!-- docs:section facts -->
+## Facts
 
-1. Najwięcej pracy oszczędza trasa `batch`: jeden skrypt zamiast dziesiątek osobnych zadań dla modelu.
-2. Mały model nadaje się do zmiany kształtu jednej funkcji, jeśli wynik sprawdza porównanie zachowania. Same testy projektu nie wystarczą.
-3. Tłumaczenie poleceń z języka naturalnego na DSL jest dziś zbyt zawodne, żeby sterowało kolejką. Pewniejsze są stałe reguły.
+- Trasa `batch` zbiera 31% zadań w 18 wspólnych pracach.
+- Testy projektu przepuściły zmianę modelu, która nie zachowywała kolejności pól. Wykryło ją porównanie zachowania.
 
-Proponowana kolejność: ticket w Planfile → `benefit plan` → skrypt, narzędzie albo GitEv → agent kodujący dla reszty.
+<!-- docs:section hypotheses -->
+## Hypotheses
+
+- Jeden skrypt na wspólną pracę oszczędzi więcej niż szybszy model. Nie zmierzono jeszcze, ile zadań `batch` naprawdę ma to samo rozwiązanie.
+- Reguły są dziś pewniejsze niż tłumaczenie poleceń na DSL. Próba była mała.
 
 <!-- docs:section limitations -->
 ## Limitations
@@ -77,3 +86,10 @@ Reguły czytają tylko tytuły. Trasa wskazuje pierwszą próbę, a nie gwarancj
 Wspólny tytuł nie zawsze oznacza wspólną przyczynę, na przykład przy testach, które się zawieszają.
 Część zadań `refactor` dotyczy JavaScriptu albo zbyt długich funkcji, których GitEv nie obsłuży.
 Próba z modelem objęła jedną funkcję, a narzędzia po jednym lub kilku poleceniach.
+
+<!-- docs:section recommendations -->
+## Recommendations
+
+1. Kolejność pracy: ticket w Planfile → `benefit plan` → skrypt, narzędzie albo GitEv → agent kodujący dla reszty.
+2. Zacząć od trzech największych prac `batch`.
+3. Przyjmować zmianę małego modelu dopiero po porównaniu zachowania na wielu danych.
