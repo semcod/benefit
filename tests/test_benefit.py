@@ -10,6 +10,7 @@ from benefit.cli import main
 from benefit.fleet import IndexUnavailable, Project, public_modules, requirement_name
 from benefit.graph import BOTH, DECLARED, IMPORTED
 from benefit.match import match_projects
+from benefit.routes import route, spread, task_key
 from benefit.score import freshness, score_task
 from benefit.tasks import collapse, load_project_tasks
 
@@ -181,8 +182,43 @@ def test_cli(index, tmp_path, capsys):
     assert json.loads(capsys.readouterr().out)[0]["id"] == "org/base"
     assert main(["--db", str(index), "tasks"]) == 0
     assert "T-1" in capsys.readouterr().out
+    assert main(["--db", str(index), "--json", "plan"]) == 0
+    (entry,) = json.loads(capsys.readouterr().out)
+    assert (entry["ticket"], entry["route"], len(entry["key"])) == ("T-1", "agent", 16)
+    assert main(["--db", str(index), "plan", "--route", "tool"]) == 0
+    assert capsys.readouterr().out == ""
     assert main(["--db", str(index), "report"]) == 0
     assert "Repair \\| middle queue" in capsys.readouterr().out
     assert main(["--db", str(index), "why", "org/base"]) == 0
     assert "2 direct and 1 indirect" in capsys.readouterr().out
     assert main(["--db", str(index), "why", "no/such"]) == 2
+
+
+@pytest.mark.parametrize("title, expected", [
+    ("Fix lint errors in the parser", "tool"),
+    ("Remove unused imports", "tool"),
+    ("Fix ruff-unused-imports issues in app/main.py [ticket-7f6ea4f4]", "tool"),
+    ("code2llm refactor: split 1 high-CC methods", "refactor"),
+    ("Publish the first version to PyPI", "tool"),
+    ("Reduce cyclomatic complexity: parse_config (CC=18)", "refactor"),
+    ("GitEv pilot: simplify one extractor function without changing behaviour", "refactor"),
+    ("Release the lock after a crash", "agent"),
+    ("Explain why the lint job hangs", "agent"),
+    ("Imports from PyPI fail behind a proxy", "agent"),
+])
+def test_a_route_comes_from_the_title(title, expected):
+    chosen = route(Task("a/b", "1", title))
+    assert chosen.route == expected and chosen.reason and bool(chosen.command) == (expected != "agent")
+
+
+def test_copies_of_a_task_share_a_key():
+    first = task_key(Task("a/b", "1", "Resolve 12 TODOs"))
+    assert first == task_key(Task("a/b", "7", "resolve  9 todos"))
+    assert first != task_key(Task("a/c", "1", "Resolve 12 TODOs"))
+
+
+def test_a_job_repeated_across_projects_is_a_batch():
+    waiting = [Task(f"a/p{i}", "1", f"[scan-{i}] Add a LICENSE file to package {i}") for i in range(5)]
+    assert route(waiting[0], spread(waiting)).route == "batch"
+    assert route(waiting[0], spread(waiting[:4])).route == "agent"
+    assert route(waiting[0], spread([Task("a/p", str(i), waiting[0].title) for i in range(9)])).route == "agent"
