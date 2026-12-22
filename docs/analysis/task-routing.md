@@ -1,0 +1,79 @@
+---
+{
+  "schema": "wellmanifest.docs/document/v1",
+  "id": "task-routing",
+  "kind": "analysis",
+  "version": 1,
+  "title": "Które zadania można wykonać bez modelu albo małym modelem",
+  "status": "draft",
+  "owner": "semcod/benefit",
+  "scope": "repository",
+  "created": "2026-12-22",
+  "updated": "2026-12-22",
+  "review_after": "2027-03-22",
+  "source_revision": "d6afe0f8d389f19407bc7e5d632594007ae14b72",
+  "affected_repositories": ["semcod/benefit", "semcod/goal", "semcod/nfo", "dockuri/procache"],
+  "evidence": ["https://github.com/semcod/goal/pull/264", "https://github.com/semcod/goal/issues/262", "https://github.com/semcod/nfo/pull/15", "https://github.com/dockuri/procache/pull/35"]
+}
+---
+
+# Analiza: Które zadania można wykonać bez modelu albo małym modelem
+
+<!-- docs:section question -->
+## Question
+
+Jak kierować tickety Planfile, żeby tylko trudna praca trafiała do dużego modelu?
+
+<!-- docs:section scope -->
+## Scope
+
+3531 niezamkniętych zadań z lokalnych kolejek Planfile z 2026-12-22, policzonych po scaleniu powtórzeń w obrębie projektu.
+Dokument wymienia tylko repozytoria publiczne.
+
+<!-- docs:section evidence -->
+## Evidence
+
+`benefit plan` dzieli zadania według stałych reguł na tytułach:
+
+| Trasa | Zadania | Udział |
+|---|--:|--:|
+| `agent`: agent kodujący albo człowiek | 2056 | 58% |
+| `batch`: to samo zadanie w co najmniej 5 projektach | 1109 | 31% |
+| `refactor`: jedna funkcja, zachowanie bez zmian | 352 | 10% |
+| `tool`: gotowe polecenie | 14 | 0,4% |
+
+Trasa `batch` to tylko 18 różnych zadań. Największe czekają w 138, 134 i 129 projektach.
+
+Próba trasy `refactor` na `extract_image_meta` w `semcod/nfo`: GitEv przygotował zlecenie,
+a `deepseek/deepseek-v4.1-flash-1214` odpowiedział w około 3 sekundy. Wszystkie testy projektu przeszły.
+Porównanie na 45 200 wygenerowanych danych wykryło jednak zmienioną kolejność pól dla JPEG.
+Po ręcznej poprawce różnic nie było.
+
+Narzędzia sprawdzone na pojedynczych przykładach:
+
+| Narzędzie | Wynik |
+|---|---|
+| `ruff`, `prefact scan` | działają bez modelu; prefact zgłasza też fałszywe alarmy |
+| `gitev.slm extract` i `compare` | wydzielanie kodu i porównywanie zachowania bez modelu |
+| `apifit --operation` | stałe konwersje danych (JSON, JSONL, CSV) bez sieci |
+| `nlp2uri` | proste polecenie zamienił poprawnie, polecenie o zgłoszeniach GitHub błędnie |
+| `nlp2cmd` | nie rozpoznał „show git status” |
+| `redsl` | nie uruchomił się: brak własnego modułu |
+| `oqlos` | język testów sprzętu; nie pasuje do zadań na kodzie |
+
+<!-- docs:section conclusions -->
+## Conclusions
+
+1. Najwięcej pracy oszczędza trasa `batch`: jeden skrypt zamiast dziesiątek osobnych zadań dla modelu.
+2. Mały model nadaje się do zmiany kształtu jednej funkcji, jeśli wynik sprawdza porównanie zachowania. Same testy projektu nie wystarczą.
+3. Tłumaczenie poleceń z języka naturalnego na DSL jest dziś zbyt zawodne, żeby sterowało kolejką. Pewniejsze są stałe reguły.
+
+Proponowana kolejność: ticket w Planfile → `benefit plan` → skrypt, narzędzie albo GitEv → agent kodujący dla reszty.
+
+<!-- docs:section limitations -->
+## Limitations
+
+Reguły czytają tylko tytuły. Trasa wskazuje pierwszą próbę, a nie gwarancję wykonania.
+Wspólny tytuł nie zawsze oznacza wspólną przyczynę, na przykład przy testach, które się zawieszają.
+Część zadań `refactor` dotyczy JavaScriptu albo zbyt długich funkcji, których GitEv nie obsłuży.
+Próba z modelem objęła jedną funkcję, a narzędzia po jednym lub kilku poleceniach.

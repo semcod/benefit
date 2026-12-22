@@ -27,6 +27,7 @@ benefit projects                            # projects that help the most others
 benefit tasks --helpers 3                   # tasks to do first, and existing projects that may help
 benefit why semcod/planfile                 # who depends on it, and how we know
 benefit match "recover a broken queue index"
+benefit plan --route refactor                # tasks that may not need a coding agent
 benefit report > ranking.md
 ```
 
@@ -66,6 +67,20 @@ Tickets of one project whose titles differ only in numbers count as one.
 **5. Stability.** The weights are judgement, not measurement. The project ranking is therefore repeated with 16
 combinations of link weights and decay, the default one included. `stable` is the share of them in which the project stays in the top 20.
 Treat a low value as "depends on your assumptions".
+
+## Choosing who does the work
+
+`benefit plan` adds a route to every task, from fixed rules over its title and without a model:
+
+| Route | Meaning |
+|---|---|
+| `tool` | an existing command may do it: `ruff` for imports, `goal` for a release |
+| `refactor` | one function changes shape and keeps its behaviour, so a small model can draft it and a comparison can check it |
+| `batch` | the same job waits in at least 5 projects, so solve it once and apply it with a script |
+| `agent` | everything else |
+
+A route is a first attempt, not proof that the tool can finish. The command runs nothing and refers to the tickets
+that already exist. `--json` adds a `key` that stays the same for repeated copies of a task.
 
 To use your own weights:
 

@@ -13,7 +13,8 @@ from .fleet import DEFAULT_EXCLUDE, IndexUnavailable, load_fleet
 from .graph import build_graph
 from .match import Matcher, match_projects
 from .report import markdown
-from .score import Weights, rank_projects, rank_tasks
+from .routes import route, spread, task_key
+from .score import TaskScore, Weights, rank_projects, rank_tasks
 from .tasks import load_tasks
 
 
@@ -26,12 +27,16 @@ def parser() -> argparse.ArgumentParser:
     commands = root.add_subparsers(dest="command", required=True)
     for name, text in (("projects", "projects that help the most other projects"),
                        ("tasks", "open tasks worth doing first"),
+                       ("plan", "the same tasks with the cheapest executor that may fit"),
                        ("report", "both rankings as Markdown")):
         command = commands.add_parser(name, help=text)
         command.add_argument("--limit", type=int, default=20)
-        if name != "projects":
+        if name == "plan":
+            command.add_argument("--route", choices=("tool", "refactor", "batch", "agent"), help="show only this route")
+        if name in ("tasks", "report"):
             command.add_argument("--helpers", type=int, default=0 if name == "tasks" else 3,
                                  help="suggest this many existing projects for each task")
+        if name != "projects":
             command.add_argument("--generated", action="store_true", help="include tasks written by scanners")
     why = commands.add_parser("why", help="show who depends on a project and how we know")
     why.add_argument("project")
@@ -39,6 +44,21 @@ def parser() -> argparse.ArgumentParser:
     match.add_argument("text")
     match.add_argument("--limit", type=int, default=10)
     return root
+
+
+def show_plan(ranked: list[TaskScore], seen: dict[str, int], only: str | None, limit: int, as_json: bool) -> int:
+    planned = [(t, route(t.task, seen)) for t in ranked]
+    planned = [(t, r) for t, r in planned if only in (None, r.route)][:limit]
+    if as_json:
+        print(json.dumps([{"key": task_key(t.task), "project": t.task.project, "ticket": t.task.id,
+                           "title": t.task.title, "url": t.task.url, "score": t.score, **asdict(r)}
+                          for t, r in planned], ensure_ascii=False, indent=2))
+        return 0
+    for t, r in planned:
+        print(f"{t.score:6.1f}  {r.route:<8} {t.task.project}  {t.task.id}  {t.task.title}")
+        if r.route != "agent":
+            print(f"{'':18}{r.command + '  ' if r.command else ''}({r.reason})")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -89,7 +109,10 @@ def main(argv: list[str] | None = None) -> int:
     for error in errors:
         print(f"benefit: skipped {error}", file=sys.stderr)
     chosen = [t for t in everything if args.generated or not t.generated]
-    tasks = [t for t in rank_tasks(chosen, projects) if t.score > 0][: args.limit]
+    ranked = [t for t in rank_tasks(chosen, projects) if t.score > 0]
+    if args.command == "plan":
+        return show_plan(ranked, spread(everything), args.route, args.limit, args.json)
+    tasks = ranked[: args.limit]
     helpers = {}
     if args.helpers:
         matcher = Matcher(fleet, projects)
