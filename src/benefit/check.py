@@ -1,7 +1,7 @@
 """Find known causes of errors in one project before somebody starts working on it.
 
 Only a broken requirement blocks work: the project says which version it needs and the environment has
-another one. A library that is merely behind, or that has urgent open work, is a warning.
+another one. A library that is merely behind, or that has an urgent open defect, is a warning.
 """
 
 from __future__ import annotations
@@ -25,6 +25,10 @@ from .tasks import load_project_tasks
 
 SCHEMA = "semcod.benefit/check/v1"
 URGENT = {"critical", "high"}
+# Titles that describe a defect. Adoption, setup and feature work does not make a dependent project fail.
+_DEFECT = re.compile(
+    r"\b(fix(es)?|bugs?|crash\w*|errors?|fail\w*|broken|breaks|regress\w*|corrupt\w*|leaks?|hangs?|deadlock|race|loses?|"
+    r"wrong|incorrect|napraw\w*|błęd\w*|błąd|awari\w*|usterk\w*|nie działa)\b", re.IGNORECASE)
 WAITING = {"open", "failed", "in_progress", "blocked", "review"}
 
 
@@ -130,10 +134,10 @@ def source_version(project: Project) -> Version | None:
         return None
 
 
-def _urgent_tasks(provider: Project) -> Iterable[str]:
+def _urgent_defects(provider: Project) -> Iterable[str]:
     tasks, _ = load_project_tasks(provider)
     for task in tasks:
-        if task.priority in URGENT and task.status in WAITING and not task.generated:
+        if task.priority in URGENT and task.status in WAITING and not task.generated and _DEFECT.search(task.title):
             yield f"{task.id} {task.title}"
 
 
@@ -176,12 +180,12 @@ def check_project(root: Path, db: Path | None = None) -> Check:
         if current and source and current < source:
             result.findings.append(Finding(
                 "should", "BEHIND_SOURCE", name,
-                f"{current} is installed, while {provider.id} is at {source}", "upgrade, if that version is released"))
-        urgent = list(_urgent_tasks(provider))
+                f"{requirement.name} {current} is installed, while {provider.id} is at {source}", "upgrade, if that version is released"))
+        urgent = list(_urgent_defects(provider))
         if urgent:
             more = f" and {len(urgent) - 1} more" if len(urgent) > 1 else ""
             result.findings.append(Finding(
-                "should", "URGENT_UPSTREAM_WORK", name, f"{provider.id} has urgent open work: {urgent[0]}{more}",
+                "should", "URGENT_UPSTREAM_DEFECT", name, f"{provider.id} has an urgent open defect: {urgent[0]}{more}",
                 f"look there first when {name} misbehaves"))
     result.findings.sort(key=lambda f: (f.level != "must", f.code, f.package))
     return result

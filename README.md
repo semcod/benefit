@@ -92,7 +92,7 @@ that already exist. `--json` adds a `key` that stays the same for repeated copie
 | `VERSION_CONFLICT`: the environment has a version that the project's own requirement excludes | fix first, exit code 1 |
 | `NOT_INSTALLED`: a declared dependency is missing from the environment | warning |
 | `BEHIND_SOURCE`: the installed version is older than the library's own checkout | warning |
-| `URGENT_UPSTREAM_WORK`: a library it needs has open critical or high tasks | warning |
+| `URGENT_UPSTREAM_DEFECT`: a library it needs has an open critical or high task whose title describes a defect | warning |
 
 Only the first one blocks, because the project itself says that the version does not fit. Anything that cannot be
 checked, for example without a `.venv` or an index, is listed as `not checked` and never blocks.

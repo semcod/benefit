@@ -259,15 +259,16 @@ def test_only_a_broken_requirement_blocks_work(workplace, needs, installed, code
     assert [f.code for f in result.findings] == codes and result.blocked is blocked
 
 
-def test_urgent_upstream_work_is_a_warning(workplace):
+def test_urgent_upstream_defect_is_a_warning(workplace):
     sprints = workplace.provider / ".planfile/sprints"
     sprints.mkdir(parents=True)
     (sprints / "current.yaml").write_text(
         "sprint: {tickets: {B-1: {id: B-1, name: Crash on empty input, status: open, priority: critical},"
         " B-2: {id: B-2, name: Old bug, status: done, priority: critical},"
-        " B-3: {id: B-3, name: Nice to have, status: open, priority: low}}}")
+        " B-3: {id: B-3, name: Fix a typo, status: open, priority: low},"
+        " B-4: {id: B-4, name: Adopt the license standard, status: open, priority: high}}}")
     result = workplace("base-lib>=1.0", "1.4.0")
-    assert [f.code for f in result.findings] == ["URGENT_UPSTREAM_WORK"] and not result.blocked
+    assert [f.code for f in result.findings] == ["URGENT_UPSTREAM_DEFECT"] and not result.blocked
     assert "Crash on empty input" in result.findings[0].message and "more" not in result.findings[0].message
 
 
