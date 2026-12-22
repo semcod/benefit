@@ -270,9 +270,10 @@ wheels = [
 
 [[package]]
 name = "benefit"
-version = "0.1.1"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
+    { name = "packaging" },
     { name = "pyyaml" },
 ]
 
@@ -295,6 +296,7 @@ requires-dist = [
     { name = "costs", marker = "python_full_version >= '3.9' and extra == 'dev'", specifier = ">=0.1.53" },
     { name = "find", marker = "extra == 'index'", specifier = ">=0.2.0" },
     { name = "goal", marker = "python_full_version >= '3.12' and extra == 'dev'", specifier = ">=2.1.0" },
+    { name = "packaging", specifier = ">=23" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
     { name = "pyyaml", specifier = ">=6" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.4" },
