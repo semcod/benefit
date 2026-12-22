@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "benefit"
-version = "0.1.0"
+version = "0.1.1"
 description = "Rank projects and tasks by the measured benefit they bring to the other libraries that depend on them"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -23,7 +23,10 @@ dependencies = ["PyYAML>=6"]
 
 [project.optional-dependencies]
 index = ["find>=0.2.0"]
-dev = ["pytest>=8.0", "ruff>=0.4", "build", "twine"]
+dev = ["pytest>=8.0", "ruff>=0.4", "build", "twine",
+    "goal>=2.1.0; python_version >= '3.12'",
+    "costs>=0.1.53; python_version >= '3.9'",
+]
 
 [project.urls]
 Homepage = "https://github.com/semcod/benefit"
@@ -44,3 +47,16 @@ line-length = 120
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["benefit.score.Weights", "Weights"]
+
+[tool.costs]
+# AI Cost tracking configuration
+badge = true
+update_readme = true
+readme_path = "README.md"
+default_model = "openrouter/qwen/qwen3-coder-next"
+analysis_mode = "byok"
+full_history = true
+max_commits = 500
+
+# Cost thresholds for badge colors (USD)
+badge_color_thresholds = { low = 1.0, medium = 5.0, high = 10.0, critical = 50.0 }

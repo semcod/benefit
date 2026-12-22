@@ -1,5 +1,20 @@
 # benefit
 
+
+## AI Cost Tracking
+
+![PyPI](https://img.shields.io/badge/pypi-costs-blue) ![Version](https://img.shields.io/badge/version-0.1.1-blue) ![Python](https://img.shields.io/badge/python-3.9+-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
+![AI Cost](https://img.shields.io/badge/AI%20Cost-$0.03-orange) ![Human Time](https://img.shields.io/badge/Human%20Time-1.0h-blue) ![Model](https://img.shields.io/badge/Model-openrouter%2Fqwen%2Fqwen3--coder--next-lightgrey)
+
+- 🤖 **LLM usage:** $0.0321 (1 commits)
+- 👤 **Human dev:** ~$100 (1.0h @ $100/h, 30min dedup)
+
+Generated on 2026-12-22 using [openrouter/qwen/qwen3-coder-next](https://openrouter.ai/qwen/qwen3-coder-next)
+
+---
+
+
+
 `benefit` answers one question about a group of repositories: **which work helps the most other libraries?**
 It reads the local [semcod search](https://pypi.org/project/find/) index and Planfile tickets, both read-only,
 and ranks projects and open tasks. It uses no LLM and sends nothing over the network.
@@ -71,5 +86,7 @@ best = rank_tasks(tasks, projects, weights)
 - Module names used everywhere (`config`, `mcp`, `tools`...) are ignored, because an import of them proves nothing.
 - A task in a project without consumers scores 0. It can still matter to users; it just does not help other libraries.
 - `match` compares words. A task and a README in different languages rarely match, and a match is only a hint.
+
+The [2026-12-22 analysis](https://github.com/semcod/benefit/blob/main/docs/analysis/fleet-benefit.md) (Polish) shows a real result.
 
 Licensed under Apache-2.0.
