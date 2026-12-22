@@ -28,6 +28,7 @@ benefit tasks --helpers 3                   # tasks to do first, and existing pr
 benefit why semcod/planfile                 # who depends on it, and how we know
 benefit match "recover a broken queue index"
 benefit plan --route refactor                # tasks that may not need a coding agent
+benefit check path/to/project                # is a known cause of errors waiting there?
 benefit report > ranking.md
 ```
 
@@ -81,6 +82,20 @@ Treat a low value as "depends on your assumptions".
 
 A route is a first attempt, not proof that the tool can finish. The command runs nothing and refers to the tickets
 that already exist. `--json` adds a `key` that stays the same for repeated copies of a task.
+
+## Checking a project before work
+
+`benefit check` looks for known causes of errors in one project, in under a second and without network access.
+
+| Finding | Level |
+|---|---|
+| `VERSION_CONFLICT`: the environment has a version that the project's own requirement excludes | fix first, exit code 1 |
+| `NOT_INSTALLED`: a declared dependency is missing from the environment | warning |
+| `BEHIND_SOURCE`: the installed version is older than the library's own checkout | warning |
+| `URGENT_UPSTREAM_DEFECT`: a library it needs has an open critical or high task whose title describes a defect | warning |
+
+Only the first one blocks, because the project itself says that the version does not fit. Anything that cannot be
+checked, for example without a `.venv` or an index, is listed as `not checked` and never blocks.
 
 To use your own weights:
 
