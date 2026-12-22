@@ -113,7 +113,19 @@ def load_fleet(db: Path | None = None, exclude: tuple[str, ...] = DEFAULT_EXCLUD
         con.close()
 
 
-def _load(con: sqlite3.Connection, db: Path, exclude: tuple[str, ...]) -> Fleet:
+def load_projects(db: Path, exclude: tuple[str, ...] = DEFAULT_EXCLUDE) -> dict[str, Project]:
+    """Only the project list, which is much faster than the whole fleet."""
+    con = connect(db)
+    try:
+        projects, _ = _read_projects(con, exclude)
+    finally:
+        con.close()
+    for copy in find_duplicates(projects):
+        del projects[copy]
+    return projects
+
+
+def _read_projects(con: sqlite3.Connection, exclude: tuple[str, ...]) -> tuple[dict[str, Project], str]:
     projects: dict[str, Project] = {}
     newest = ""
     for pid, path, indexed_at, raw in con.execute("SELECT id, path, indexed_at, profile FROM projects"):
@@ -127,7 +139,11 @@ def _load(con: sqlite3.Connection, db: Path, exclude: tuple[str, ...]) -> Fleet:
             profile.get("description") or "", tuple(profile.get("dependencies") or ()),
         )
         newest = max(newest, indexed_at)
+    return projects, newest
 
+
+def _load(con: sqlite3.Connection, db: Path, exclude: tuple[str, ...]) -> Fleet:
+    projects, newest = _read_projects(con, exclude)
     duplicates = find_duplicates(projects)
     for copy in duplicates:
         del projects[copy]

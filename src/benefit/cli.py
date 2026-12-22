@@ -9,6 +9,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from . import __version__
+from .check import check_project
 from .fleet import DEFAULT_EXCLUDE, IndexUnavailable, load_fleet
 from .graph import build_graph
 from .match import Matcher, match_projects
@@ -40,6 +41,8 @@ def parser() -> argparse.ArgumentParser:
             command.add_argument("--generated", action="store_true", help="include tasks written by scanners")
     why = commands.add_parser("why", help="show who depends on a project and how we know")
     why.add_argument("project")
+    check = commands.add_parser("check", help="known causes of errors in one project; exit code 1 means: fix this first")
+    check.add_argument("root", nargs="?", type=Path, default=Path())
     match = commands.add_parser("match", help="existing projects that may help with a described task")
     match.add_argument("text")
     match.add_argument("--limit", type=int, default=10)
@@ -61,8 +64,29 @@ def show_plan(ranked: list[TaskScore], seen: dict[str, int], only: str | None, l
     return 0
 
 
+def show_check(root: Path, db: Path | None, as_json: bool) -> int:
+    if not root.is_dir():
+        print(f"benefit: no such folder: {root}", file=sys.stderr)
+        return 2
+    result = check_project(root, db)
+    if as_json:
+        print(json.dumps(result.as_dict(), ensure_ascii=False, indent=2))
+        return int(result.blocked)
+    for f in result.findings:
+        print(f"{'FIX FIRST' if f.level == 'must' else 'warning':<9}  {f.code}  {f.message}")
+        if f.fix:
+            print(f"{'':11}{f.fix}")
+    for reason in result.skipped:
+        print(f"not checked: {reason}")
+    if not result.findings:
+        print("no known causes of errors found")
+    return int(result.blocked)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
+    if args.command == "check":
+        return show_check(args.root, args.db, args.json)
     try:
         fleet = load_fleet(args.db, DEFAULT_EXCLUDE + tuple(args.exclude))
     except IndexUnavailable as exc:

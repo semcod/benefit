@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from benefit import Task, build_graph, load_fleet, rank_projects, rank_tasks
+from benefit.check import check_project
 from benefit.cli import main
 from benefit.fleet import IndexUnavailable, Project, public_modules, requirement_name
 from benefit.graph import BOTH, DECLARED, IMPORTED
@@ -222,3 +223,76 @@ def test_a_job_repeated_across_projects_is_a_batch():
     assert route(waiting[0], spread(waiting)).route == "batch"
     assert route(waiting[0], spread(waiting[:4])).route == "agent"
     assert route(waiting[0], spread([Task("a/p", str(i), waiting[0].title) for i in range(9)])).route == "agent"
+
+
+@pytest.fixture
+def workplace(index, tmp_path):
+    """A project that needs org/base, with an environment that has some version of it."""
+    root = tmp_path / "org/worker"
+    site = root / ".venv/lib/python3.12/site-packages"
+    site.mkdir(parents=True)
+    (root / ".venv/pyvenv.cfg").write_text("version = 3.12.4\n")
+    provider = tmp_path / "org/base"
+    (provider / "pyproject.toml").write_text('[project]\nname = "base-lib"\nversion = "1.4.0"\n')
+
+    def build(needs, installed):
+        (root / "pyproject.toml").write_text(f"[project]\nname = 'worker'\ndependencies = [{needs!r}]\n")
+        if installed:
+            info = site / f"base_lib-{installed}.dist-info"
+            info.mkdir()
+            (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: Base_Lib\nVersion: {installed}\n")
+        return check_project(root, index)
+    build.root, build.provider = root, provider
+    return build
+
+
+@pytest.mark.parametrize("needs, installed, codes, blocked", [
+    ("base-lib>=1.2", "1.1", ["VERSION_CONFLICT", "BEHIND_SOURCE"], True),
+    ("base-lib>=1.0", "1.1", ["BEHIND_SOURCE"], False),
+    ("base-lib>=1.0", "1.4.0", [], False),
+    ("base-lib>=1.0", None, ["NOT_INSTALLED"], False),
+    ("base-lib>=9; python_version < '3.0'", "1.1", [], False),
+    ("base-lib @ git+https://example.invalid/base.git@abc", "1.4.0", [], False),
+])
+def test_only_a_broken_requirement_blocks_work(workplace, needs, installed, codes, blocked):
+    result = workplace(needs, installed)
+    assert [f.code for f in result.findings] == codes and result.blocked is blocked
+
+
+def test_urgent_upstream_work_is_a_warning(workplace):
+    sprints = workplace.provider / ".planfile/sprints"
+    sprints.mkdir(parents=True)
+    (sprints / "current.yaml").write_text(
+        "sprint: {tickets: {B-1: {id: B-1, name: Crash on empty input, status: open, priority: critical},"
+        " B-2: {id: B-2, name: Old bug, status: done, priority: critical},"
+        " B-3: {id: B-3, name: Nice to have, status: open, priority: low}}}")
+    result = workplace("base-lib>=1.0", "1.4.0")
+    assert [f.code for f in result.findings] == ["URGENT_UPSTREAM_WORK"] and not result.blocked
+    assert "Crash on empty input" in result.findings[0].message and "more" not in result.findings[0].message
+
+
+def test_a_worktree_uses_the_environment_of_its_primary_checkout(workplace):
+    workplace("base-lib>=2", "1.1")
+    tree = workplace.root / ".worktrees/ticket-001--x"
+    tree.mkdir(parents=True)
+    (tree / ".git").write_text("gitdir: ../../.git/worktrees/ticket-001--x\n")
+    (tree / "pyproject.toml").write_text("[project]\nname = 'worker'\ndependencies = ['base-lib>=2']\n")
+    assert check_project(tree, None).blocked
+
+
+def test_missing_evidence_never_blocks(tmp_path, capsys):
+    (tmp_path / "pyproject.toml").write_text("[project]\nname = 'x'\ndependencies = ['base-lib>=2', '!!']\n")
+    result = check_project(tmp_path, tmp_path / "no-index")
+    assert not result.blocked and not result.findings and len(result.skipped) == 3
+    assert main(["--db", str(tmp_path / "no-index"), "check", str(tmp_path)]) == 0
+    assert "not checked" in capsys.readouterr().out
+    assert main(["check", str(tmp_path / "missing")]) == 2
+
+
+def test_check_cli_fails_only_when_blocked(workplace, index, capsys):
+    workplace("base-lib>=1.2", "1.1")
+    assert main(["--db", str(index), "--json", "check", str(workplace.root)]) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["blocked"] and report["findings"][0]["code"] == "VERSION_CONFLICT"
+    assert main(["--db", str(index), "check", str(workplace.root)]) == 1
+    assert "FIX FIRST" in capsys.readouterr().out
