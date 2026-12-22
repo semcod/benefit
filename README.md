@@ -1,0 +1,75 @@
+# benefit
+
+`benefit` answers one question about a group of repositories: **which work helps the most other libraries?**
+It reads the local [semcod search](https://pypi.org/project/find/) index and Planfile tickets, both read-only,
+and ranks projects and open tasks. It uses no LLM and sends nothing over the network.
+
+```sh
+pip install benefit find
+subactor-search index --root ~/github       # build or refresh the index
+
+benefit projects                            # projects that help the most others
+benefit tasks --helpers 3                   # tasks to do first, and existing projects that may help
+benefit why semcod/planfile                 # who depends on it, and how we know
+benefit match "recover a broken queue index"
+benefit report > ranking.md
+```
+
+Options before the command: `--json`, `--db PATH`, `--exclude 'org/*'`.
+
+## How the benefit is calculated
+
+**1. Links.** Project B uses project A when B declares A as a dependency or imports it.
+
+| Evidence | Weight |
+|---|--:|
+| declared and imported | 1.0 |
+| imported only | 0.8 |
+| declared only (often a development tool) | 0.4 |
+
+Several checkouts of the same package count as one project.
+
+**2. Reach.** `reach(A)` adds up the strongest path from A to every direct and indirect consumer.
+Each step after the first is multiplied by 0.5.
+
+**3. Project score.** `100 × ln(1 + reach) / ln(1 + highest reach)`. It is relative to the projects in your index.
+
+**4. Task score.**
+
+    project score × priority × status × (1 + 0.25 × tasks it blocks) × freshness × origin / size
+
+| Factor | Values |
+|---|---|
+| priority | critical 4, high 3, normal 2, low 1 |
+| status | open 1, failed 0.8, blocked or in progress 0.5, review 0.3 |
+| freshness | halves every 90 days without an update |
+| origin | written by a scanner 0.25, otherwise 1 |
+| size | XS 0.7, S 1, M 1.5, L 2.5, XL 4; unknown 1.5 |
+
+Tickets of one project whose titles differ only in numbers count as one.
+
+**5. Stability.** The weights are judgement, not measurement. The project ranking is therefore repeated with 16
+combinations of link weights and decay, the default one included. `stable` is the share of them in which the project stays in the top 20.
+Treat a low value as "depends on your assumptions".
+
+To use your own weights:
+
+```python
+from benefit import Weights, build_graph, load_fleet, load_tasks, rank_projects, rank_tasks
+
+fleet = load_fleet()
+weights = Weights(decay=0.25)
+projects = rank_projects(fleet, build_graph(fleet), weights)
+tasks, unreadable = load_tasks(fleet.projects.values())
+best = rank_tasks(tasks, projects, weights)
+```
+
+## Limits
+
+- Use through a command line, HTTP or a container is not visible, so tools such as `goal` score too low.
+- Imports are read from Python only. Other languages count through declared dependencies.
+- Module names used everywhere (`config`, `mcp`, `tools`...) are ignored, because an import of them proves nothing.
+- A task in a project without consumers scores 0. It can still matter to users; it just does not help other libraries.
+- `match` compares words. A task and a README in different languages rarely match, and a match is only a hint.
+
+Licensed under Apache-2.0.

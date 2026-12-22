@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "benefit"
+version = "0.1.0"
+description = "Rank projects and tasks by the measured benefit they bring to the other libraries that depend on them"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{name = "Tom Sapletta", email = "tom@sapletta.com"}]
+keywords = ["prioritization", "dependency-graph", "impact", "reuse", "planfile", "backlog", "monorepo"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development :: Libraries",
+]
+dependencies = ["PyYAML>=6"]
+
+[project.optional-dependencies]
+index = ["find>=0.2.0"]
+dev = ["pytest>=8.0", "ruff>=0.4", "build", "twine"]
+
+[project.urls]
+Homepage = "https://github.com/semcod/benefit"
+Issues = "https://github.com/semcod/benefit/issues"
+
+[project.scripts]
+benefit = "benefit.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["benefit.score.Weights", "Weights"]
